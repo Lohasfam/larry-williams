@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>래리 윌리엄스 코스피 사이클 모니터</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans KR', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="range"] {
+      accent-color: #3b82f6;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 min-h-screen">
+
+  <!-- Toast notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-800 shadow-lg dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"></div>
+
+  <div class="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+
+    <!-- Top Header -->
+    <header class="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
+      <div class="flex items-center gap-3">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
+          <i data-lucide="activity" class="h-5 w-5"></i>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight">래리 윌리엄스 코스피 사이클 모니터</h1>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+            <span id="data-source-badge">기준 데이터: 2026-11-06 주봉</span> · 복잡한 차트 대신 지금 필요한 판단만
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btn-refresh" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 transition">
+          <i data-lucide="refresh-cw" class="h-4 w-4"></i>
+          <span>시세 확인</span>
+        </button>
+        <button id="btn-theme" type="button" aria-label="테마 전환" class="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 transition">
+          <i id="theme-icon" data-lucide="sun" class="h-4 w-4"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- 3-Second Executive Verdict Banner -->
+    <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900/90">
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-center">
+        <!-- Left: Main Verdict -->
+        <div class="lg:col-span-7">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span id="hero-status-pill" class="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
+              <span class="h-2 w-2 rounded-full bg-amber-500"></span>
+              바닥 통과 중 · 확정 매수 대기
+            </span>
+            <span class="text-xs font-medium text-slate-500 dark:text-slate-400">2026.11.02 ~ 12.07 저점 구간</span>
+          </div>
+          <h2 id="hero-headline" class="mt-3 text-xl sm:text-2xl font-bold tracking-tight leading-snug">
+            지금은 매수 관심 구역이지만, 추세 전환 확인 전까지 대기하세요.
+          </h2>
+          <p id="hero-subtext" class="mt-2 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            사이클 예측선은 12월 7일 전후 반등을 가리키고 있습니다. 하지만 성급한 선매수를 막기 위해
+            <strong>Williams %R(14) 과매도 탈출</strong>과 <strong>직전 주봉 고가 돌파</strong>가 동시에 뜰 때만 확정 매수로 봅니다.
+          </p>
+        </div>
+
+        <!-- Right: 3 Compact KPIs -->
+        <div class="grid grid-cols-3 gap-3 lg:col-span-5">
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+            <div class="text-xs text-slate-500 dark:text-slate-400">코스피 주봉</div>
+            <div id="kpi-kospi" class="mt-1 text-lg sm:text-xl font-bold tabular-nums">5,059<span class="text-xs font-medium ml-0.5">pt</span></div>
+            <div class="mt-1 text-[11px] font-medium text-blue-600 dark:text-blue-400">바닥 통과 중</div>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+            <div class="text-xs text-slate-500 dark:text-slate-400">다우 패닉(WVF)</div>
+            <div id="kpi-wvf" class="mt-1 text-lg sm:text-xl font-bold tabular-nums">4.51<span class="text-xs font-medium ml-0.5">%</span></div>
+            <div class="mt-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">안정권 (&lt;10%)</div>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+            <div class="text-xs text-slate-500 dark:text-slate-400">다음 변곡점</div>
+            <div class="mt-1 text-lg sm:text-xl font-bold tabular-nums">12/07</div>
+            <div class="mt-1 text-[11px] font-medium text-slate-600 dark:text-slate-400">1차 반등 예상</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Single-Line Tab Navigation -->
+    <nav class="mt-6 flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-slate-200 dark:border-slate-800" aria-label="대시보드 메뉴">
+      <button type="button" data-tab="overview" class="tab-btn whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-semibold transition">
+        한눈에 보기
+      </button>
+      <button type="button" data-tab="chart" class="tab-btn whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-semibold transition">
+        코스피 사이클 차트
+      </button>
+      <button type="button" data-tab="backtest" class="tab-btn whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-semibold transition">
+        2026 과거 검증
+      </button>
+      <button type="button" data-tab="rules" class="tab-btn whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-semibold transition">
+        매매 원칙 &amp; 출처
+      </button>
+    </nav>
+
+    <!-- TAB 1: OVERVIEW -->
+    <main id="panel-overview" class="tab-panel mt-6 space-y-6">
+
+      <!-- 3-Step Confirmed Buy Checklist -->
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900/70">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base sm:text-lg font-bold">확정 매수 신호 체크리스트 (3단계)</h3>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">세 가지가 모두 초록불이 될 때 <span class="font-semibold text-emerald-600 dark:text-emerald-400">[★확정 매수]</span>가 발생합니다.</p>
+          </div>
+          <span id="checklist-count" class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200 tabular-nums">1 / 3 충족</span>
+        </div>
+
+        <div class="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+          <div id="check-step-1" class="rounded-xl border p-4 transition"></div>
+          <div id="check-step-2" class="rounded-xl border p-4 transition"></div>
+          <div id="check-step-3" class="rounded-xl border p-4 transition"></div>
+        </div>
+      </div>
+
+      <!-- Interactive 2026-2027 Roadmap -->
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900/70">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base sm:text-lg font-bold">2026~2027 핵심 일정 로드맵</h3>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">단계를 클릭하면 해당 시기의 대응 전략을 바로 볼 수 있습니다.</p>
+          </div>
+        </div>
+
+        <div id="roadmap-grid" class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"></div>
+
+        <div id="roadmap-detail" class="mt-4 rounded-xl border border-blue-200 bg-blue-50/70 p-4 dark:border-blue-900/60 dark:bg-blue-950/30"></div>
+      </div>
+
+      <!-- Interactive Signal Simulator -->
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900/70">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base sm:text-lg font-bold">신호 시뮬레이터 · 어떤 조건에서 알림이 뜰까?</h3>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">지표 값을 직접 움직이거나 프리셋을 눌러 신호 변화를 확인해 보세요.</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-preset="now" class="preset-btn rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800 transition">현재 (대기)</button>
+            <button type="button" data-preset="buy" class="preset-btn rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300 transition">★확정 매수 시</button>
+            <button type="button" data-preset="sell" class="preset-btn rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-500/20 dark:text-rose-300 transition">▼선행 매도 시</button>
+          </div>
+        </div>
+
+        <div class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-center">
+          <div class="space-y-4 lg:col-span-7">
+            <!-- Slider: Williams %R(14) -->
+            <div>
+              <div class="flex items-center justify-between text-xs sm:text-sm">
+                <label for="sim-wr" class="font-medium">Williams %R(14) 수치 <span class="text-slate-400">(-80 이상이면 과매도 탈출)</span></label>
+                <span id="sim-wr-val" class="font-bold tabular-nums text-blue-600 dark:text-blue-400">-86</span>
+              </div>
+              <input id="sim-wr" type="range" min="-100" max="0" value="-86" class="mt-2 w-full cursor-pointer" />
+              <div class="mt-1 flex justify-between text-[11px] text-slate-400 tabular-nums">
+                <span>-100 (극심한 과매도)</span>
+                <span>-80 (탈출 기준)</span>
+                <span>0 (과매수)</span>
+              </div>
+            </div>
+
+            <!-- Checkboxes -->
+            <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 p-3 text-xs sm:text-sm dark:border-slate-800">
+                <input id="sim-bottom" type="checkbox" checked class="h-4 w-4 rounded accent-blue-600" />
+                <span>사이클 바닥 구간 도달</span>
+              </label>
+              <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 p-3 text-xs sm:text-sm dark:border-slate-800">
+                <input id="sim-breakout" type="checkbox" class="h-4 w-4 rounded accent-blue-600" />
+                <span>직전 주봉 고가 돌파 (양봉)</span>
+              </label>
+              <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 p-3 text-xs sm:text-sm dark:border-slate-800">
+                <input id="sim-oil" type="checkbox" class="h-4 w-4 rounded accent-rose-600" />
+                <span>원유 고점 형성 (+10주 선행)</span>
+              </label>
+              <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 p-3 text-xs sm:text-sm dark:border-slate-800">
+                <input id="sim-trailing" type="checkbox" class="h-4 w-4 rounded accent-rose-600" />
+                <span>최근 3주 저점 추세 이탈</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Live Result Card -->
+          <div id="sim-result-box" class="lg:col-span-5 rounded-xl border p-5 transition"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- TAB 2: INTERACTIVE CHART -->
+    <section id="panel-chart" class="tab-panel hidden mt-6 space-y-5">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900/70">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base sm:text-lg font-bold">코스피 주봉 변곡점 &amp; 사이클 예측선</h3>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">파란 점선은 목표 지수가 아니라 고점·저점이 오는 <strong>시기(Time)</strong>를 보여줍니다.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex rounded-lg border border-slate-200 p-0.5 dark:border-slate-700">
+              <button type="button" data-range="all" class="range-btn rounded-md px-3 py-1 text-xs font-semibold transition">2026~2027</button>
+              <button type="button" data-range="2026" class="range-btn rounded-md px-3 py-1 text-xs font-semibold transition">2026 검증</button>
+              <button type="button" data-range="2027" class="range-btn rounded-md px-3 py-1 text-xs font-semibold transition">2027 로드맵</button>
+            </div>
+            <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium dark:border-slate-700">
+              <input id="toggle-cycle" type="checkbox" checked class="accent-blue-600" />
+              <span>예측선 표시</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="relative mt-5 h-80 w-full">
+          <canvas id="kospiChart"></canvas>
+        </div>
+
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+          <span>실선: 2026년 실제 코스피 주봉 변곡점 (5,120pt → 9,380pt → 6,090pt → 5,059pt)</span>
+          <span>점선: 3대 하모닉 합성 사이클 예측선 (상대 강도)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: 2026 BACKTEST TABLE -->
+    <section id="panel-backtest" class="tab-panel hidden mt-6 space-y-5">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900/70">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base sm:text-lg font-bold">2026년 과거 데이터 검증 결과</h3>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">제작자가 실제 코스피 주봉과 사이클 예측선을 대조한 결과입니다. 행을 클릭하면 핵심 교훈을 볼 수 있습니다.</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-filter="all" class="filter-btn rounded-lg px-3 py-1.5 text-xs font-semibold transition">전체 (5)</button>
+            <button type="button" data-filter="hit" class="filter-btn rounded-lg px-3 py-1.5 text-xs font-semibold transition">적중·유효 (3)</button>
+            <button type="button" data-filter="miss" class="filter-btn rounded-lg px-3 py-1.5 text-xs font-semibold transition">오류 (1)</button>
+            <button type="button" data-filter="now" class="filter-btn rounded-lg px-3 py-1.5 text-xs font-semibold transition">진행 중 (1)</button>
+          </div>
+        </div>
+
+        <!-- Compact stats row -->
+        <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div class="rounded-xl bg-slate-50 p-3.5 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+            <div class="text-xs text-slate-500 dark:text-slate-400">변곡점 시기 적중률</div>
+            <div class="mt-1 text-xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">75% <span class="text-xs font-normal text-slate-500">(4회 중 3회)</span></div>
+          </div>
+          <div class="rounded-xl bg-slate-50 p-3.5 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+            <div class="text-xs text-slate-500 dark:text-slate-400">저점 포착 시차 (3월·8월)</div>
+            <div class="mt-1 text-xl font-bold text-blue-600 dark:text-blue-400 tabular-nums">0주 <span class="text-xs font-normal text-slate-500">(정확히 일치)</span></div>
+          </div>
+          <div class="rounded-xl bg-slate-50 p-3.5 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+            <div class="text-xs text-slate-500 dark:text-slate-400">확인된 약점</div>
+            <div class="mt-1 text-sm font-bold text-rose-600 dark:text-rose-400">강세장 조기 매도 (1월 6주 오차)</div>
+          </div>
+        </div>
+
+        <div class="mt-5 overflow-x-auto">
+          <table class="w-full text-left text-sm border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                <th class="py-3 pr-4 font-semibold">구간</th>
+                <th class="py-3 pr-4 font-semibold">예측선 변곡점</th>
+                <th class="py-3 pr-4 font-semibold">실제 코스피 주봉</th>
+                <th class="py-3 pr-4 font-semibold">시차</th>
+                <th class="py-3 font-semibold">판정</th>
+              </tr>
+            </thead>
+            <tbody id="backtest-tbody" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+          </table>
+        </div>
+
+        <div id="backtest-lesson" class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm dark:border-slate-800 dark:bg-slate-950/60"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: RULES & SOURCES -->
+    <section id="panel-rules" class="tab-panel hidden mt-6 space-y-6">
+      <!-- Attribution Comparison -->
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div class="rounded-2xl border border-blue-200 bg-white p-5 dark:border-blue-900/50 dark:bg-slate-900/70">
+          <div class="inline-flex items-center gap-1.5 rounded-full bg-blue-500/10 px-2.5 py-1 text-xs font-semibold text-blue-700 dark:text-blue-300">
+            래리 윌리엄스 인터뷰 원문 (2026.11)
+          </div>
+          <ul class="mt-3.5 space-y-2.5 text-sm text-slate-700 dark:text-slate-300">
+            <li>• <strong>12월 7일 전후</strong> 반등 시작 → <strong>내년 2월 중순</strong>까지 1차 상승 전망</li>
+            <li>• <strong>2027년 3월 중순</strong> 추가 매수 기회, <strong>8월경</strong> 고점 도달 가능성</li>
+            <li>• 원유 가격이 코스피 고점보다 약 <strong>10주 선행</strong>하는 경향 강조</li>
+            <li>• 공포 지표(WVF)와 추세 전환 확인, 물타기 금지 원칙 제시</li>
+          </ul>
+        </div>
+
+        <div class="rounded-2xl border border-emerald-200 bg-white p-5 dark:border-emerald-900/50 dark:bg-slate-900/70">
+          <div class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+            사이트 제작자 자체 분석·로직
+          </div>
+          <ul class="mt-3.5 space-y-2.5 text-sm text-slate-700 dark:text-slate-300">
+            <li>• Yahoo Finance 시세 연동 및 <strong>2016~2028년 3대 하모닉 예측선</strong> 확장</li>
+            <li>• 2026년 실제 주봉 5개 구간 사후 검증(적중률 <strong>75%</strong>)</li>
+            <li>• <strong>[★확정 매수]</strong> = Williams %R(14) 과매도 탈출 + 직전 주봉 고가 돌파</li>
+            <li>• <strong>[▼선행 매도]</strong> = 유가 10주 선행 고점 + 3주 저점 이탈</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- 4 Guardrails -->
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900/70">
+        <h3 class="text-base sm:text-lg font-bold">인터뷰에서 추출한 4대 실전 안전장치</h3>
+        <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+            <div class="text-xs font-semibold text-blue-600 dark:text-blue-400">원칙 1 · 04:30~04:55</div>
+            <div class="mt-1 font-bold text-sm">원유 10주 선행 매도 필터</div>
+            <p class="mt-1.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300">원유가 고점을 찍고 약 10주 뒤 코스피 고점이 형성되는 사례가 많아, 유가 정점을 매도 경계 신호로 씁니다.</p>
+          </div>
+          <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+            <div class="text-xs font-semibold text-blue-600 dark:text-blue-400">원칙 2 · 19:35~20:35</div>
+            <div class="mt-1 font-bold text-sm">추세 전환 확인 후 진입</div>
+            <p class="mt-1.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300">사이클과 기관 매집(핀치앤펀치)은 '매수 구역'만 알려줄 뿐이므로, 실제 가격 반전을 확인한 뒤 진입합니다.</p>
+          </div>
+          <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+            <div class="text-xs font-semibold text-blue-600 dark:text-blue-400">원칙 3 · 09:46~10:05</div>
+            <div class="mt-1 font-bold text-sm">‘7’의 해(2027년) 연중반 급락 경계</div>
+            <p class="mt-1.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300">1987·1997·2007년처럼 7로 끝나는 해에는 연중반에 시장을 겁주는 급락이 나타나는 경향이 있어 대비합니다.</p>
+          </div>
+          <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+            <div class="text-xs font-semibold text-blue-600 dark:text-blue-400">원칙 4 · 27:10~28:30</div>
+            <div class="mt-1 font-bold text-sm">하락장 물타기 절대 금지</div>
+            <p class="mt-1.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300">싸 보인다는 이유로 하락 중에 계속 물타기하는 것은 실수를 복리로 키우는 행동(Compounding your error)입니다.</p>
+          </div>
+        </div>
+
+        <div class="mt-5 rounded-xl bg-slate-50 p-4 text-xs sm:text-sm text-slate-600 dark:bg-slate-950/60 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
+          <div class="font-semibold text-slate-900 dark:text-slate-100">참고 수식 · 패닉 지표 Williams VIX Fix (WVF)</div>
+          <code class="mt-1 block font-mono text-xs text-blue-700 dark:text-blue-300">WVF = ((Highest(Close, 22) - Low) / Highest(Close, 22)) × 100</code>
+          <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">최근 22주 최고 종가 대비 금주 저가의 하락 괴리율을 백분율로 계산해 극심한 공포 구간을 포착합니다.</p>
+        </div>
+      </div>
+
+      <!-- Sources Footer -->
+      <footer class="rounded-2xl border border-slate-200 bg-white p-5 text-xs sm:text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-400">
+        <div class="font-semibold text-slate-900 dark:text-slate-100 mb-2">출처 및 참고 자료</div>
+        <ul class="space-y-1.5">
+          <li>1. <a href="https://lohasfam.github.io/larry-williams/" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline dark:text-blue-400">원본 대시보드 — 래리 윌리엄스 실시간 주봉 &amp; 대주기 사이클 모니터</a></li>
+          <li>2. <a href="https://mbiz.heraldcorp.com/article/10933653" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline dark:text-blue-400">헤럴드경제 — “12월 첫째주 주목” 전설적 트레이더 찍은 한국 증시 반등 시점 (2026.11.11)</a></li>
+          <li>3. <a href="https://mobile.newsis.com/view/NISX20261106_0003857962" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline dark:text-blue-400">뉴시스 — “코스피 저점 가까워지고 있다”…65년차 투자 거장이 주목한 반등 신호 (2026.11.07)</a></li>
+        </ul>
+      </footer>
+    </section>
+
+  </div>
+
+  <script>
+    // ---------- Grounded Data ----------
+    const ROADMAP = [
+      {
+        id: 0,
+        period: '2026.11.02 ~ 12.07',
+        title: '대바닥 통과 & 1차 전환',
+        badge: '현재 진행 중',
+        badgeClass: 'bg-blue-500/15 text-blue-700 dark:text-blue-300',
+        summary: '래리 윌리엄스가 지목한 12월 7일 전후 저점 구간입니다. 코스피 5,059pt 부근에서 바닥을 다지는 중이며, Williams %R(14) 과매도 탈출 + 직전 주봉 고가 돌파가 나올 때 1차 진입을 검토합니다.'
+      },
+      {
+        id: 1,
+        period: '2026.12 ~ 2027.02 중순',
+        title: '연말~연초 1차 반등 랠리',
+        badge: '반등 예상',
+        badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+        summary: '12월 첫째 주 반등이 시작되면 내년 2월 중순까지 양호한 상승 흐름이 이어질 수 있다는 전망입니다. 단, 강세장 조기 매도를 피하기 위해 3주 저점 추세 이탈 전까지는 추세를 유지합니다.'
+      },
+      {
+        id: 2,
+        period: '2027.03 중순 (03.15)',
+        title: '추가 본매수 기회',
+        badge: '핵심 매수',
+        badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+        summary: '래리 윌리엄스가 “내년 3월 중순쯤 또 다른 매수 기회가 나타날 것”이라고 짚은 시점입니다. 1차 반등 후 눌림목에서 추세가 다시 돌아설 때 본격 비중 확대를 노리는 구간입니다.'
+      },
+      {
+        id: 3,
+        period: '2027.08경',
+        title: '중기 고점 & 급락 경계',
+        badge: '익절·방어',
+        badgeClass: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
+        summary: '8월경 고점 도달 가능성을 제시한 구간입니다. 특히 7로 끝나는 해(2027년)의 연중반 급락 가능성과 원유 10주 선행 고점 신호를 함께 보며 분할 익절로 대응합니다.'
+      }
+    ];
+
+    const BACKTEST_ROWS = [
+      {
+        id: 0,
+        period: '① 2026년 1~2월 (고점)',
+        forecast: '2026.01.12 고점 후 하락',
+        actual: '2026.02.23 고점 (6,190pt)',
+        lag: '6주 조기 꺾임',
+        status: 'miss',
+        verdict: '오류 · 강세장 조기 매도',
+        lesson: '강한 상승장에서는 사이클 예측선만 보고 일찍 팔면 큰 수익을 놓칠 수 있습니다. 이 오차를 막기 위해 “유가 10주 선행 + 3주 저점 이탈” 필터가 추가되었습니다.'
+      },
+      {
+        id: 1,
+        period: '② 2026년 3월 초 (저점)',
+        forecast: '2026.03.02 저점 반등',
+        actual: '2026.03.02 저점 (5,120pt)',
+        lag: '0주 일치',
+        status: 'hit',
+        verdict: '완벽 적중 (+76% 랠리)',
+        lesson: '사이클 저점과 실제 코스피 주봉 저점이 정확히 같은 주에 맞물리며 이후 강한 대세 랠리의 출발점이 되었습니다.'
+      },
+      {
+        id: 2,
+        period: '③ 2026년 5~6월 (대고점)',
+        forecast: '2026.05.18 대고점 정점',
+        actual: '2026.06.15 고점 (9,380pt)',
+        lag: '4주 선행 경고',
+        status: 'hit',
+        verdict: '유효 · 분할 익절 경고',
+        lesson: '실제 대고점보다 4주 앞서 경고등이 켜졌습니다. 고점을 하루 단위로 맞추기보다 분할 익절 구간으로 활용하는 것이 유효했습니다.'
+      },
+      {
+        id: 3,
+        period: '④ 2026년 8~9월 (중간 반등)',
+        forecast: '2026.08.03 저점 → 9월 반등',
+        actual: '2026.08.03 저점 (6,090pt)',
+        lag: '0주 일치',
+        status: 'hit',
+        verdict: '적중 (+16% 단기 반등)',
+        lesson: '하락 조정 중 단기 스윙 저점을 0주 오차로 정확히 포착한 사례입니다.'
+      },
+      {
+        id: 4,
+        period: '⑤ 2026년 11~12월 초 (현재)',
+        forecast: '2026.11.02 ~ 12.07 대바닥',
+        actual: '현재 5,059pt 바닥 통과 중',
+        lag: '진행 중',
+        status: 'now',
+        verdict: '대기 · 추세 전환 확인 중',
+        lesson: '현재 구간입니다. 바닥 시기를 통과 중이지만, 성급한 선매수 대신 Williams %R(14) 과매도 탈출과 직전 주봉 고가 돌파를 기다립니다.'
+      }
+    ];
+
+    const CHART_DATA = {
+      labels: [
+        '26.01', '26.02', '26.03', '26.04', '26.05', '26.06',
+        '26.07', '26.08', '26.09', '26.10', '26.11', '26.12',
+        '27.01', '27.02', '27.03', '27.04', '27.05', '27.06', '27.07', '27.08'
+      ],
+      kospi: [
+        5800, 6190, 5120, 6500, 8100, 9380,
+        7400, 6090, 7060, 6100, 5059, null,
+        null, null, null, null, null, null, null, null
+      ],
+      cycle: [
+        68, 42, 12, 48, 92, 76,
+        38, 20, 54, 28, 10, 14,
+        52, 74, 34, 56, 72, 60, 82, 95
+      ]
+    };
+
+    // ---------- App State ----------
+    const state = {
+      theme: 'dark',
+      activeTab: 'overview',
+      selectedMilestone: 0,
+      chartRange: 'all',
+      showCycle: true,
+      backtestFilter: 'all',
+      selectedRowId: 4,
+      sim: {
+        inBottomZone: true,
+        williamsR: -86,
+        breakoutHigh: false,
+        oilPeak10w: false,
+        trailingBreak3w: false
+      }
+    };
+
+    let kospiChartInstance = null;
+
+    // ---------- Helpers ----------
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function applyTheme(theme) {
+      state.theme = theme;
+      const html = document.documentElement;
+      if (theme === 'dark') {
+        html.classList.add('dark');
+      } else {
+        html.classList.remove('dark');
+      }
+      const icon = document.getElementById('theme-icon');
+      if (icon) {
+        icon.setAttribute('data-lucide', theme === 'dark' ? 'sun' : 'moon');
+        if (window.lucide) lucide.createIcons();
+      }
+      try { localStorage.setItem('lw_theme', theme); } catch (e) {}
+      if (kospiChartInstance) renderChart();
+    }
+
+    // ---------- Renderers ----------
+    function renderTabs() {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === state.activeTab;
+        btn.className = 'tab-btn whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-semibold transition ' + (
+          active
+            ? 'bg-blue-600 text-white shadow-sm'
+            : 'text-slate-600 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800'
+        );
+      });
+      document.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.classList.toggle('hidden', panel.id !== 'panel-' + state.activeTab);
+      });
+      if (state.activeTab === 'chart') {
+        renderChart();
+      }
+    }
+
+    function renderChecklistAndSimulator() {
+      const { inBottomZone, williamsR, breakoutHigh, oilPeak10w, trailingBreak3w } = state.sim;
+      const wrPass = williamsR > -80;
+      const steps = [
+        {
+          elId: 'check-step-1',
+          num: '1단계 · 시기',
+          title: '사이클 바닥 구간 도달',
+          desc: '2026.11.02 ~ 12.07 저점 통과',
+          pass: inBottomZone
+        },
+        {
+          elId: 'check-step-2',
+          num: '2단계 · 모멘텀',
+          title: 'Williams %R(14) 과매도 탈출',
+          desc: `현재 ${williamsR} (기준: -80 초과)`,
+          pass: wrPass
+        },
+        {
+          elId: 'check-step-3',
+          num: '3단계 · 가격 확인',
+          title: '직전 주봉 고가 돌파',
+          desc: breakoutHigh ? '양봉 추세 전환 확인됨' : '주봉 돌파 대기 중',
+          pass: breakoutHigh
+        }
+      ];
+
+      let passCount = 0;
+      steps.forEach(s => {
+        if (s.pass) passCount++;
+        const el = document.getElementById(s.elId);
+        el.className = 'rounded-xl border p-4 transition ' + (
+          s.pass
+            ? 'border-emerald-500/40 bg-emerald-500/10'
+            : 'border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950/60'
+        );
+        el.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold ${s.pass ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-500 dark:text-slate-400'}">${s.num}</span>
+            <span class="rounded-full px-2 py-0.5 text-[11px] font-bold ${s.pass ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}">${s.pass ? '충족' : '대기'}</span>
+          </div>
+          <div class="mt-2 font-bold text-sm">${s.title}</div>
+          <div class="mt-1 text-xs text-slate-600 dark:text-slate-400">${s.desc}</div>
+        `;
+      });
+
+      document.getElementById('checklist-count').textContent = `${passCount} / 3 충족`;
+
+      // Update simulator inputs
+      document.getElementById('sim-wr').value = williamsR;
+      document.getElementById('sim-wr-val').textContent = williamsR;
+      document.getElementById('sim-bottom').checked = inBottomZone;
+      document.getElementById('sim-breakout').checked = breakoutHigh;
+      document.getElementById('sim-oil').checked = oilPeak10w;
+      document.getElementById('sim-trailing').checked = trailingBreak3w;
+
+      // Determine signal verdict
+      const isBuy = inBottomZone && wrPass && breakoutHigh;
+      const isSell = oilPeak10w && trailingBreak3w;
+
+      const simBox = document.getElementById('sim-result-box');
+      const heroPill = document.getElementById('hero-status-pill');
+      const heroHeadline = document.getElementById('hero-headline');
+
+      if (isSell) {
+        simBox.className = 'lg:col-span-5 rounded-xl border border-rose-500/50 bg-rose-500/10 p-5 transition';
+        simBox.innerHTML = `
+          <div class="text-xs font-semibold text-rose-700 dark:text-rose-300">시뮬레이션 판정</div>
+          <div class="mt-1.5 text-xl font-bold text-rose-700 dark:text-rose-300">▼ 선행 매도 신호 발생</div>
+          <p class="mt-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">원유 10주 선행 고점과 3주 저점 이탈이 동시에 충족되었습니다. 강세장 종료 및 분할 익절·리스크 관리 구간입니다.</p>
+        `;
+        heroPill.className = 'inline-flex items-center gap-1.5 rounded-full bg-rose-500/15 px-3 py-1 text-xs font-semibold text-rose-700 dark:text-rose-300';
+        heroPill.innerHTML = '<span class="h-2 w-2 rounded-full bg-rose-500"></span>▼ 선행 매도 신호 (시뮬레이션)';
+        heroHeadline.textContent = '추세 이탈과 유가 선행 경고가 겹쳤습니다. 분할 익절을 검토하세요.';
+      } else if (isBuy) {
+        simBox.className = 'lg:col-span-5 rounded-xl border border-emerald-500/50 bg-emerald-500/10 p-5 transition';
+        simBox.innerHTML = `
+          <div class="text-xs font-semibold text-emerald-700 dark:text-emerald-300">시뮬레이션 판정</div>
+          <div class="mt-1.5 text-xl font-bold text-emerald-700 dark:text-emerald-300">★ 확정 매수 신호 발생!</div>
+          <p class="mt-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">바닥 시기·과매도 탈출·주봉 고가 돌파 3단계가 모두 확인되었습니다. 설정된 알림이 발송되는 조건입니다.</p>
+        `;
+        heroPill.className = 'inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300';
+        heroPill.innerHTML = '<span class="h-2 w-2 rounded-full bg-emerald-500"></span>★ 확정 매수 신호 (시뮬레이션)';
+        heroHeadline.textContent = '3단계 매수 조건이 모두 충족되었습니다. 추세 전환 진입 구간입니다.';
+      } else {
+        simBox.className = 'lg:col-span-5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-5 transition';
+        simBox.innerHTML = `
+          <div class="text-xs font-semibold text-amber-700 dark:text-amber-300">시뮬레이션 판정</div>
+          <div class="mt-1.5 text-xl font-bold text-amber-700 dark:text-amber-300">관망 · 확정 매수 대기 (${passCount}/3)</div>
+          <p class="mt-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">아직 추세 전환이 완전히 확인되지 않았습니다. 바닥에서 성급히 물타기하지 말고 나머지 조건 충족을 기다립니다.</p>
+        `;
+        heroPill.className = 'inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300';
+        heroPill.innerHTML = '<span class="h-2 w-2 rounded-full bg-amber-500"></span>바닥 통과 중 · 확정 매수 대기';
+        heroHeadline.textContent = '지금은 매수 관심 구역이지만, 추세 전환 확인 전까지 대기하세요.';
+      }
+    }
+
+    function renderRoadmap() {
+      const grid = document.getElementById('roadmap-grid');
+      grid.innerHTML = ROADMAP.map(item => {
+        const active = item.id === state.selectedMilestone;
+        return `
+          <button type="button" data-milestone="${item.id}" class="milestone-card text-left rounded-xl border p-4 transition ${
+            active
+              ? 'border-blue-500 bg-blue-500/10 ring-1 ring-blue-500'
+              : 'border-slate-200 bg-slate-50 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-950/60 dark:hover:border-slate-700'
+          }">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-semibold tabular-nums text-slate-500 dark:text-slate-400">${item.period}</span>
+              <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold ${item.badgeClass}">${item.badge}</span>
+            </div>
+            <div class="mt-2 text-sm font-bold">${item.title}</div>
+          </button>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('.milestone-card').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedMilestone = Number(btn.dataset.milestone);
+          renderRoadmap();
+        });
+      });
+
+      const current = ROADMAP[state.selectedMilestone];
+      document.getElementById('roadmap-detail').innerHTML = `
+        <div class="text-xs font-semibold text-blue-700 dark:text-blue-300">${current.period} · ${current.title}</div>
+        <p class="mt-1.5 text-sm text-slate-700 dark:text-slate-200 leading-relaxed">${current.summary}</p>
+      `;
+    }
+
+    function renderBacktest() {
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        const active = btn.dataset.filter === state.backtestFilter;
+        btn.className = 'filter-btn rounded-lg px-3 py-1.5 text-xs font-semibold transition ' + (
+          active
+            ? 'bg-blue-600 text-white'
+            : 'border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
+        );
+      });
+
+      const rows = BACKTEST_ROWS.filter(r => state.backtestFilter === 'all' || r.status === state.backtestFilter);
+      const tbody = document.getElementById('backtest-tbody');
+      tbody.innerHTML = rows.map(r => {
+        const selected = r.id === state.selectedRowId;
+        const badgeStyle =
+          r.status === 'hit' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' :
+          r.status === 'miss' ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300' :
+          'bg-blue-500/15 text-blue-700 dark:text-blue-300';
+        return `
+          <tr data-row-id="${r.id}" class="backtest-row cursor-pointer transition ${selected ? 'bg-blue-500/10' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'}">
+            <td class="py-3.5 pr-4 font-semibold whitespace-nowrap">${r.period}</td>
+            <td class="py-3.5 pr-4 text-slate-600 dark:text-slate-300 whitespace-nowrap tabular-nums">${r.forecast}</td>
+            <td class="py-3.5 pr-4 font-medium whitespace-nowrap tabular-nums">${r.actual}</td>
+            <td class="py-3.5 pr-4 text-slate-600 dark:text-slate-300 whitespace-nowrap">${r.lag}</td>
+            <td class="py-3.5 whitespace-nowrap"><span class="rounded-full px-2.5 py-1 text-xs font-semibold ${badgeStyle}">${r.verdict}</span></td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.querySelectorAll('.backtest-row').forEach(tr => {
+        tr.addEventListener('click', () => {
+          state.selectedRowId = Number(tr.dataset.rowId);
+          renderBacktest();
+        });
+      });
+
+      const chosen = BACKTEST_ROWS.find(r => r.id === state.selectedRowId) || rows[0];
+      if (chosen) {
+        document.getElementById('backtest-lesson').innerHTML = `
+          <div class="text-xs font-semibold text-blue-600 dark:text-blue-400">선택 구간 핵심 교훈 · ${chosen.period}</div>
+          <p class="mt-1 text-slate-700 dark:text-slate-200 leading-relaxed">${chosen.lesson}</p>
+        `;
+      }
+    }
+
+    function renderChart() {
+      const ctx = document.getElementById('kospiChart');
+      if (!ctx || !window.Chart) return;
+
+      document.querySelectorAll('.range-btn').forEach(btn => {
+        const active = btn.dataset.range === state.chartRange;
+        btn.className = 'range-btn rounded-md px-3 py-1 text-xs font-semibold transition ' + (
+          active
+            ? 'bg-blue-600 text-white'
+            : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+        );
+      });
+
+      let startIdx = 0;
+      let endIdx = CHART_DATA.labels.length;
+      if (state.chartRange === '2026') { startIdx = 0; endIdx = 12; }
+      if (state.chartRange === '2027') { startIdx = 10; endIdx = 20; }
+
+      const labels = CHART_DATA.labels.slice(startIdx, endIdx);
+      const kospi = CHART_DATA.kospi.slice(startIdx, endIdx);
+      const cycle = CHART_DATA.cycle.slice(startIdx, endIdx);
+
+      const isDark = state.theme === 'dark';
+      const gridColor = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.08)';
+      const tickColor = isDark ? '#94a3b8' : '#475569';
+
+      if (kospiChartInstance) {
+        kospiChartInstance.destroy();
+      }
+
+      const datasets = [
+        {
+          label: '실제 코스피 주봉 (pt)',
+          data: kospi,
+          yAxisID: 'y',
+          borderColor: isDark ? '#f8fafc' : '#0f172a',
+          backgroundColor: isDark ? '#f8fafc' : '#0f172a',
+          borderWidth: 2.5,
+          tension: 0.25,
+          pointRadius: 4,
+          pointHoverRadius: 6,
+          spanGaps: false
+        }
+      ];
+
+      if (state.showCycle) {
+        datasets.push({
+          label: '사이클 예측선 (상대 시기)',
+          data: cycle,
+          yAxisID: 'y1',
+          borderColor: '#3b82f6',
+          backgroundColor: 'rgba(59, 130, 246, 0.12)',
+          borderWidth: 2.5,
+          borderDash: [6, 4],
+          tension: 0.4,
+          pointRadius: 3,
+          fill: true
+        });
+      }
+
+      kospiChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              labels: { color: tickColor, font: { family: 'Inter, Noto Sans KR', size: 12 } }
+            },
+            tooltip: {
+              backgroundColor: isDark ? '#0f172a' : '#ffffff',
+              titleColor: isDark ? '#f8fafc' : '#0f172a',
+              bodyColor: isDark ? '#cbd5e1' : '#334155',
+              borderColor: isDark ? '#334155' : '#e2e8f0',
+              borderWidth: 1
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: gridColor },
+              ticks: { color: tickColor }
+            },
+            y: {
+              type: 'linear',
+              position: 'left',
+              title: { display: true, text: '코스피 (pt)', color: tickColor },
+              grid: { color: gridColor },
+              ticks: { color: tickColor }
+            },
+            y1: {
+              type: 'linear',
+              position: 'right',
+              min: 0,
+              max: 100,
+              title: { display: true, text: '사이클 위치', color: '#3b82f6' },
+              grid: { drawOnChartArea: false },
+              ticks: { color: '#3b82f6' }
+            }
+          }
+        }
+      });
+    }
+
+    async function tryRefreshLiveData() {
+      const btn = document.getElementById('btn-refresh');
+      btn.disabled = true;
+      showToast('최신 Yahoo Finance 코스피 시세를 확인하고 있습니다...');
+      try {
+        const res = await fetch('https://query1.finance.yahoo.com/v8/finance/chart/%5EKS11?range=1mo&interval=1wk');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const json = await res.json();
+        const meta = json?.chart?.result?.[0]?.meta;
+        if (meta && typeof meta.regularMarketPrice === 'number') {
+          const price = Math.round(meta.regularMarketPrice).toLocaleString();
+          document.getElementById('kpi-kospi').innerHTML = `${price}<span class="text-xs font-medium ml-0.5">pt</span>`;
+          document.getElementById('data-source-badge').textContent = '실시간 Yahoo Finance 연동 완료';
+          showToast(`최신 코스피 시세(${price}pt)로 갱신되었습니다.`);
+        } else {
+          throw new Error('Invalid payload');
+        }
+      } catch (err) {
+        showToast('실시간 외부 시세에 바로 연결되지 않아 검증 기준 데이터(2026-11-06 · 5,059pt)를 유지합니다.');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // ---------- Event Listeners & Init ----------
+    function init() {
+      try {
+        const saved = localStorage.getItem('lw_theme');
+        if (saved === 'light' || saved === 'dark') state.theme = saved;
+      } catch (e) {}
+      applyTheme(state.theme);
+
+      document.getElementById('btn-theme').addEventListener('click', () => {
+        applyTheme(state.theme === 'dark' ? 'light' : 'dark');
+      });
+
+      document.getElementById('btn-refresh').addEventListener('click', tryRefreshLiveData);
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeTab = btn.dataset.tab;
+          renderTabs();
+        });
+      });
+
+      // Simulator controls
+      document.getElementById('sim-wr').addEventListener('input', e => {
+        state.sim.williamsR = Number(e.target.value);
+        renderChecklistAndSimulator();
+      });
+      document.getElementById('sim-bottom').addEventListener('change', e => {
+        state.sim.inBottomZone = e.target.checked;
+        renderChecklistAndSimulator();
+      });
+      document.getElementById('sim-breakout').addEventListener('change', e => {
+        state.sim.breakoutHigh = e.target.checked;
+        renderChecklistAndSimulator();
+      });
+      document.getElementById('sim-oil').addEventListener('change', e => {
+        state.sim.oilPeak10w = e.target.checked;
+        renderChecklistAndSimulator();
+      });
+      document.getElementById('sim-trailing').addEventListener('change', e => {
+        state.sim.trailingBreak3w = e.target.checked;
+        renderChecklistAndSimulator();
+      });
+
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const p = btn.dataset.preset;
+          if (p === 'now') {
+            state.sim = { inBottomZone: true, williamsR: -86, breakoutHigh: false, oilPeak10w: false, trailingBreak3w: false };
+          } else if (p === 'buy') {
+            state.sim = { inBottomZone: true, williamsR: -68, breakoutHigh: true, oilPeak10w: false, trailingBreak3w: false };
+          } else if (p === 'sell') {
+            state.sim = { inBottomZone: false, williamsR: -22, breakoutHigh: false, oilPeak10w: true, trailingBreak3w: true };
+          }
+          renderChecklistAndSimulator();
+        });
+      });
+
+      // Chart controls
+      document.querySelectorAll('.range-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.chartRange = btn.dataset.range;
+          renderChart();
+        });
+      });
+      document.getElementById('toggle-cycle').addEventListener('change', e => {
+        state.showCycle = e.target.checked;
+        renderChart();
+      });
+
+      // Backtest filters
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.backtestFilter = btn.dataset.filter;
+          renderBacktest();
+        });
+      });
+
+      renderTabs();
+      renderChecklistAndSimulator();
+      renderRoadmap();
+      renderBacktest();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
